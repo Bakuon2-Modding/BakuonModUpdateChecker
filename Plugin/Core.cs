@@ -23,7 +23,7 @@ namespace BakuonModUpdateChecker
     public class UpdateCheckerPlugin : BaseUnityPlugin
     {
         public const string GUID = "com.bakuon.modupdatechecker";
-        public const string VERSION = "1.0.3";
+        public const string VERSION = "1.0.4";
         private const string DefaultApi = "https://api.github.com/repos/Bakuon2-Modding";
         private const string DefaultWeb = "https://github.com/Bakuon2-Modding";
         private const int CacheMinutes = 10; // GitHub の確認はログインなしだと回線ごとに1時間60回までなので、続けて起動したときは前回の結果を使う
@@ -83,8 +83,8 @@ namespace BakuonModUpdateChecker
                 Directory.CreateDirectory(_dir);
                 WriteLoader();
                 WriteApplier();
-                if (Directory.Exists(Downloads)) Directory.Delete(Downloads, true);
                 ReadLastResult();
+                WorkFolder.Empty(Downloads);
             }
             catch (Exception ex) { Logger.LogError("準備に失敗: " + ex); }
 
@@ -138,7 +138,7 @@ namespace BakuonModUpdateChecker
                 // 予約が残っているのに結果が無い = 起動役が消されていて、入れ替えが行われなかった。
                 // 古い予約が後から動くと版が戻りかねないので捨てて、やり直してもらう (起動役は作り直してある)
                 if (!File.Exists(Path.Combine(Pending, "plan.txt"))) return;
-                Directory.Delete(Pending, true);
+                WorkFolder.Empty(Pending);
                 Message = "前回の更新は入りませんでした。お手数ですが、もう一度更新してください";
                 Logger.LogWarning("更新の予約が実行されていませんでした (patchers の起動役が無かった可能性)");
                 return;
@@ -388,8 +388,7 @@ namespace BakuonModUpdateChecker
         private void WritePlan()
         {
             WriteLoader(); // ゲーム中に消されていても、次の起動で入れ替えられるようにする
-            if (Directory.Exists(Pending)) Directory.Delete(Pending, true);
-            Directory.CreateDirectory(Pending);
+            WorkFolder.Empty(Pending);
             StringBuilder plan = new StringBuilder("BKUP1\n");
             plan.Append("pid|").Append(Process.GetCurrentProcess().Id).Append('\n');
             foreach (Row r in Rows)

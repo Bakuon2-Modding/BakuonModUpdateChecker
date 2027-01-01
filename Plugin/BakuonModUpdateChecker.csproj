@@ -19,6 +19,7 @@
     <Reference Include="UnityEngine.UIModule"><HintPath>$(GamePath)\bakuon2_Data\Managed\UnityEngine.UIModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.UnityWebRequestModule"><HintPath>$(GamePath)\bakuon2_Data\Managed\UnityEngine.UnityWebRequestModule.dll</HintPath><Private>False</Private></Reference>
   </ItemGroup>
+  <ItemGroup><Compile Include="..\Applier\WorkFolder.cs" /></ItemGroup>
   <!-- 差し替え担当と起動役を DLL に内蔵する (起動時に BepInEx/BakuonModUpdateChecker/applier.bin と patchers へ書き出す) -->
   <ItemGroup>
     <ProjectReference Include="..\Applier\BakuonModUpdateChecker.Applier.csproj" ReferenceOutputAssembly="false" OutputItemType="ApplierOutput" />

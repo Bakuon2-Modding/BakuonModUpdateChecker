@@ -89,7 +89,7 @@ namespace BakuonModUpdateChecker
                     else Result("retry|" + msg);
                     return;
                 }
-                Directory.Delete(_pending, true);
+                WorkFolder.Empty(_pending);
                 Result("ok|" + items.Count);
             }
             catch (Exception ex)
@@ -145,8 +145,7 @@ namespace BakuonModUpdateChecker
 
         private static void Apply(List<Item> items)
         {
-            if (Directory.Exists(_backup)) Directory.Delete(_backup, true);
-            Directory.CreateDirectory(_backup);
+            WorkFolder.Empty(_backup);
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < items.Count; i++)
             {
@@ -218,7 +217,7 @@ namespace BakuonModUpdateChecker
 
         private static void Discard(string reason)
         {
-            Directory.Delete(_pending, true);
+            WorkFolder.Empty(_pending);
             Result("failed|" + reason);
         }
 
