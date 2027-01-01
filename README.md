@@ -25,33 +25,11 @@ MODの新しい版が出ると知らせ、ゲームの中から更新できま�
 
 > オフライン化がまだの方は、先に[導入手順書](https://github.com/Bakuon2-Modding/bakuon2OfflinePatchSetupGuide)の1〜4を済ませてください。
 
-1. 幕オン2を終了する
-2. `BakuonModUpdateChecker.zip` をダウンロードして、解凍する
-3. 解凍してできた `BepInEx` フォルダを、`bakuon2.exe` と同じ場所にコピーする
-4. 幕オン2を起動する
+1. [ダウンロードページ](https://github.com/Bakuon2-Modding/BakuonModUpdateChecker/releases/latest)から `BakuonModUpdateChecker.zip` をダウンロードして、開く
+2. 中の `BakuonModUpdateChecker.dll` を、`BepInEx` の中の `plugins` に入れる
+3. 幕オン2を起動する
 
 タイトル画面の右上に「MOD更新」ボタンが出れば成功です。
-
-<details>
-<summary>ボタンが出ないとき</summary>
-
-ファイルが次の場所に入っているか確認してください。2つとも必要です。
-
-```
-bakuon2.exe のあるフォルダ/
-├── bakuon2.exe
-└── BepInEx/
-    ├── patchers/
-    │   └── BakuonModUpdateChecker.Loader.dll
-    └── plugins/
-        └── BakuonModUpdateChecker.dll
-```
-
-`BepInEx` の中にもう1つ `BepInEx` ができている場合は、コピーする場所が違っています。
-
-PCの設定によっては、ファイル名の最後の `.dll` は表示されません。
-
-</details>
 
 ---
 

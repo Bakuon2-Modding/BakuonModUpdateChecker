@@ -12,14 +12,12 @@ $out = "$PSScriptRoot\out\v$version"
 $build = "$PSScriptRoot\out\build"
 New-Item -ItemType Directory -Force $out | Out-Null
 
-foreach ($p in 'Loader\BakuonModUpdateChecker.Loader', 'Plugin\BakuonModUpdateChecker') {
-    # デバッグ情報は付けない (PC のフォルダ名が DLL に入るため)
-    dotnet build "$root\$p.csproj" -t:Rebuild -p:DebugType=none -o "$build\$(Split-Path $p)" -v:q -nologo
-    if ($LASTEXITCODE -ne 0) { throw "ビルドに失敗しました: $p" }
-}
+# デバッグ情報は付けない (PC のフォルダ名が DLL に入るため)
+dotnet build "$root\Plugin\BakuonModUpdateChecker.csproj" -t:Rebuild -p:DebugType=none -o "$build\Plugin" -v:q -nologo
+if ($LASTEXITCODE -ne 0) { throw 'ビルドに失敗しました' }
+# 利用者が迷わないよう、zip の中はこの DLL 1つだけにする (起動役などは DLL に内蔵している)
 $files = @{
-    'BepInEx/patchers/BakuonModUpdateChecker.Loader.dll' = "$build\Loader\BakuonModUpdateChecker.Loader.dll"
-    'BepInEx/plugins/BakuonModUpdateChecker.dll'         = "$build\Plugin\BakuonModUpdateChecker.dll"
+    'BakuonModUpdateChecker.dll' = "$build\Plugin\BakuonModUpdateChecker.dll"
 }
 Add-Type -AssemblyName System.IO.Compression
 $zipPath = "$out\BakuonModUpdateChecker.zip"

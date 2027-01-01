@@ -19,11 +19,12 @@
     <Reference Include="UnityEngine.UIModule"><HintPath>$(GamePath)\bakuon2_Data\Managed\UnityEngine.UIModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.UnityWebRequestModule"><HintPath>$(GamePath)\bakuon2_Data\Managed\UnityEngine.UnityWebRequestModule.dll</HintPath><Private>False</Private></Reference>
   </ItemGroup>
-  <!-- 差し替え担当の本体を DLL に内蔵する (起動時に BepInEx/BakuonModUpdateChecker/applier.bin へ書き出す) -->
+  <!-- 差し替え担当と起動役を DLL に内蔵する (起動時に BepInEx/BakuonModUpdateChecker/applier.bin と patchers へ書き出す) -->
   <ItemGroup>
     <ProjectReference Include="..\Applier\BakuonModUpdateChecker.Applier.csproj" ReferenceOutputAssembly="false" OutputItemType="ApplierOutput" />
+    <ProjectReference Include="..\Loader\BakuonModUpdateChecker.Loader.csproj" ReferenceOutputAssembly="false" OutputItemType="LoaderOutput" />
   </ItemGroup>
   <Target Name="EmbedApplier" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">
-    <ItemGroup><EmbeddedResource Include="@(ApplierOutput)" LogicalName="applier.bin" /></ItemGroup>
+    <ItemGroup><EmbeddedResource Include="@(ApplierOutput)" LogicalName="applier.bin" /><EmbeddedResource Include="@(LoaderOutput)" LogicalName="loader.bin" /></ItemGroup>
   </Target>
 </Project>

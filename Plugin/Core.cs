@@ -23,7 +23,7 @@ namespace BakuonModUpdateChecker
     public class UpdateCheckerPlugin : BaseUnityPlugin
     {
         public const string GUID = "com.bakuon.modupdatechecker";
-        public const string VERSION = "1.0.0";
+        public const string VERSION = "1.0.1";
         private const string DefaultApi = "https://api.github.com/repos/Bakuon2-Modding";
         private const int CacheMinutes = 10; // GitHub の確認はログインなしだと1時間60回までなので、続けて起動したときは前回の結果を使う
 
@@ -84,6 +84,7 @@ namespace BakuonModUpdateChecker
             try
             {
                 Directory.CreateDirectory(_dir);
+                WriteLoader();
                 WriteApplier();
                 if (Directory.Exists(Downloads)) Directory.Delete(Downloads, true);
                 ReadLastResult();
@@ -91,7 +92,7 @@ namespace BakuonModUpdateChecker
             catch (Exception ex) { Logger.LogError("準備に失敗: " + ex); }
 
             if (!File.Exists(Path.Combine(Paths.PatcherPluginPath, "BakuonModUpdateChecker.Loader.dll")))
-                Message = "BepInEx/patchers に BakuonModUpdateChecker.Loader.dll がないため、更新を入れられません";
+                Message = "更新に必要なファイルを作れなかったため、更新を入れられません";
 
             gameObject.AddComponent<UpdateWindow>().Owner = this;
             SceneManager.sceneLoaded += (s, m) => CheckTitle();
@@ -99,12 +100,30 @@ namespace BakuonModUpdateChecker
             StartCoroutine(Check());
         }
 
+        /// <summary>
+        /// 内蔵している起動役を patchers に置く (利用者は plugins に DLL を1つ入れるだけでよい)。
+        /// 働くのは次の起動からだが、差し替えも次の起動で行うので間に合う。既にあれば触らない。
+        /// </summary>
+        private static void WriteLoader()
+        {
+            string path = Path.Combine(Paths.PatcherPluginPath, "BakuonModUpdateChecker.Loader.dll");
+            if (File.Exists(path)) return;
+            Directory.CreateDirectory(Paths.PatcherPluginPath);
+            string tmp = path + ".tmp";
+            File.WriteAllBytes(tmp, Resource("loader.bin"));
+            File.Move(tmp, path);
+        }
+
+        private static byte[] Resource(string name)
+        {
+            using (Stream s = typeof(UpdateCheckerPlugin).Assembly.GetManifestResourceStream(name))
+            using (MemoryStream ms = new MemoryStream()) { s.CopyTo(ms); return ms.ToArray(); }
+        }
+
         /// <summary>内蔵している差し替え担当を置く。本体は使用中にならないので、いつでも上書きできる。</summary>
         private void WriteApplier()
         {
-            byte[] data;
-            using (Stream s = typeof(UpdateCheckerPlugin).Assembly.GetManifestResourceStream("applier.bin"))
-            using (MemoryStream ms = new MemoryStream()) { s.CopyTo(ms); data = ms.ToArray(); }
+            byte[] data = Resource("applier.bin");
             string cur = Path.Combine(_dir, "applier.bin");
             if (File.Exists(cur))
             {
