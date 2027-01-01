@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ビルドしただけでは BepInEx へコピーしない (開発中の版を誤って自分のゲームへ入れないため) -->
+  <PropertyGroup>
+    <TargetFramework>net471</TargetFramework>
+    <AssemblyName>BakuonModUpdateChecker</AssemblyName>
+    <LangVersion>7.3</LangVersion>
+    <GamePath Condition="'$(GamePath)' == ''">$(MSBuildProjectDirectory)\..\..</GamePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(GamePath)\BepInEx\core\BepInEx.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Mono.Cecil"><HintPath>$(GamePath)\BepInEx\core\Mono.Cecil.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(GamePath)\bakuon2_Data\Managed\Newtonsoft.Json.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="UnityEngine"><HintPath>$(GamePath)\bakuon2_Data\Managed\UnityEngine.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(GamePath)\bakuon2_Data\Managed\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(GamePath)\bakuon2_Data\Managed\UnityEngine.IMGUIModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(GamePath)\bakuon2_Data\Managed\UnityEngine.TextRenderingModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(GamePath)\bakuon2_Data\Managed\UnityEngine.UI.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.UIModule"><HintPath>$(GamePath)\bakuon2_Data\Managed\UnityEngine.UIModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.UnityWebRequestModule"><HintPath>$(GamePath)\bakuon2_Data\Managed\UnityEngine.UnityWebRequestModule.dll</HintPath><Private>False</Private></Reference>
+  </ItemGroup>
+  <!-- 差し替え担当の本体を DLL に内蔵する (起動時に BepInEx/BakuonModUpdateChecker/applier.bin へ書き出す) -->
+  <ItemGroup>
+    <ProjectReference Include="..\Applier\BakuonModUpdateChecker.Applier.csproj" ReferenceOutputAssembly="false" OutputItemType="ApplierOutput" />
+  </ItemGroup>
+  <Target Name="EmbedApplier" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">
+    <ItemGroup><EmbeddedResource Include="@(ApplierOutput)" LogicalName="applier.bin" /></ItemGroup>
+  </Target>
+</Project>

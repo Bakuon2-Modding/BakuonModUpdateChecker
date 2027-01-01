@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ビルドしただけでは BepInEx へコピーしない (開発中の版を誤って自分のゲームへ入れないため) -->
+  <PropertyGroup>
+    <TargetFramework>net471</TargetFramework>
+    <AssemblyName>BakuonModUpdateChecker.Applier</AssemblyName>
+    <LangVersion>7.3</LangVersion>
+    <GamePath Condition="'$(GamePath)' == ''">$(MSBuildProjectDirectory)\..\..</GamePath>
+  </PropertyGroup>
+  <ItemGroup>
+
+  </ItemGroup>
+</Project>

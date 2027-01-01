@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ビルドしただけでは BepInEx へコピーしない (開発中の版を誤って自分のゲームへ入れないため) -->
+  <PropertyGroup>
+    <TargetFramework>net471</TargetFramework>
+    <AssemblyName>BakuonModUpdateChecker.Loader</AssemblyName>
+    <LangVersion>7.3</LangVersion>
+    <GamePath Condition="'$(GamePath)' == ''">$(MSBuildProjectDirectory)\..\..</GamePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(GamePath)\BepInEx\core\BepInEx.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Mono.Cecil"><HintPath>$(GamePath)\BepInEx\core\Mono.Cecil.dll</HintPath><Private>False</Private></Reference>
+  </ItemGroup>
+</Project>
