@@ -9,6 +9,7 @@ namespace TestDriver
 {
     /// <summary>
     /// 試験専用 (配布しない)。起動引数 -bktest=all / one:GUID / none で、更新→再起動→終了まで人の操作なしで進めて画面を撮る。
+    /// -bkrecheck = 一覧で再確認も押す / -bkdelloader = 更新の直前に起動役を消す
     /// </summary>
     [BepInPlugin("com.bakuon.testdriver", "TestDriver", "1.0.0")]
     [BepInDependency(UpdateCheckerPlugin.GUID)]
@@ -35,8 +36,20 @@ namespace TestDriver
             yield return new WaitForSecondsRealtime(0.5f);
             ScreenCapture.CaptureScreenshot(pre + "2list.png");
             yield return new WaitForSecondsRealtime(0.5f);
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-bkrecheck") >= 0)
+            {
+                u.Recheck();
+                while (u.Busy || u.State == UpdateCheckerPlugin.CheckState.Checking) yield return null;
+                yield return new WaitForSecondsRealtime(0.5f);
+                ScreenCapture.CaptureScreenshot(pre + "2recheck.png");
+                yield return new WaitForSecondsRealtime(0.5f);
+                Logger.LogInfo("再確認後 updates=" + u.UpdateCount + " message=" + u.Message);
+            }
             if (u.UpdateCount > 0 && mode != "none")
             {
+                // 更新の直前に起動役が消された場合
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "-bkdelloader") >= 0)
+                    File.Delete(Path.Combine(Paths.PatcherPluginPath, "BakuonModUpdateChecker.Loader.dll"));
                 if (mode == "all") u.UpdateAll();
                 else foreach (UpdateCheckerPlugin.Row r in u.Rows) if (r.HasUpdate && r.Entry.Guid == mode.Substring(4)) u.UpdateOne(r);
                 while (u.Busy) yield return null;

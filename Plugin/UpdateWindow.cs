@@ -119,10 +119,10 @@ namespace BakuonModUpdateChecker
             GUILayout.Space(8);
 
             if (Owner.State == UpdateCheckerPlugin.CheckState.Checking) Text("更新を確認しています...", _label, Dim);
-            else if (Owner.AnyCheckFailed)
+            else
             {
                 if (Owner.State == UpdateCheckerPlugin.CheckState.Failed) Text("更新を確認できませんでした。インターネットの接続を確かめてください。", _label, Warn);
-                GUI.enabled = !Owner.Busy;
+                GUI.enabled = !Owner.Locked;
                 if (GUILayout.Button("もう一度確認する", _button, GUILayout.Width(220), GUILayout.Height(42))) Owner.Recheck();
                 GUI.enabled = true;
             }
@@ -138,12 +138,12 @@ namespace BakuonModUpdateChecker
             GUILayout.BeginHorizontal();
             if (Owner.RestartNeeded)
             {
-                GUI.enabled = !Owner.Busy;
+                GUI.enabled = !Owner.Locked;
                 if (GUILayout.Button("再起動して更新を反映", _big, GUILayout.Width(330), GUILayout.Height(54))) _ask = true;
             }
             if (Owner.UpdateCount > 0)
             {
-                GUI.enabled = !Owner.Busy;
+                GUI.enabled = !Owner.Locked;
                 if (GUILayout.Button("すべて更新", _big, GUILayout.Width(240), GUILayout.Height(54))) Owner.UpdateAll();
             }
             GUI.enabled = !Owner.Busy;
@@ -166,7 +166,7 @@ namespace BakuonModUpdateChecker
             GUILayout.FlexibleSpace();
             if (r.HasUpdate)
             {
-                GUI.enabled = !Owner.Busy;
+                GUI.enabled = !Owner.Locked;
                 if (GUILayout.Button("更新", _button, GUILayout.Width(110), GUILayout.Height(38))) Owner.UpdateOne(r);
                 GUI.enabled = true;
             }

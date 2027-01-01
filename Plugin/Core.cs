@@ -23,7 +23,7 @@ namespace BakuonModUpdateChecker
     public class UpdateCheckerPlugin : BaseUnityPlugin
     {
         public const string GUID = "com.bakuon.modupdatechecker";
-        public const string VERSION = "1.0.1";
+        public const string VERSION = "1.0.2";
         private const string DefaultApi = "https://api.github.com/repos/Bakuon2-Modding";
         private const int CacheMinutes = 10; // GitHub の確認はログインなしだと1時間60回までなので、続けて起動したときは前回の結果を使う
 
@@ -48,6 +48,7 @@ namespace BakuonModUpdateChecker
         public string Progress { get; private set; }
         public string Message { get; private set; }
         public bool OnTitle { get; private set; }
+        public bool Locked { get { return Busy || State == CheckState.Checking; } } // 確認中・ダウンロード中は操作させない
 
         private ConfigEntry<bool> _enabled;
         private ConfigEntry<string> _api;
@@ -97,7 +98,7 @@ namespace BakuonModUpdateChecker
             gameObject.AddComponent<UpdateWindow>().Owner = this;
             SceneManager.sceneLoaded += (s, m) => CheckTitle();
             SceneManager.activeSceneChanged += (a, b) => CheckTitle();
-            StartCoroutine(Check());
+            StartCoroutine(Check(false));
         }
 
         /// <summary>
@@ -136,7 +137,16 @@ namespace BakuonModUpdateChecker
         private void ReadLastResult()
         {
             string path = Path.Combine(_dir, "last_result.txt");
-            if (!File.Exists(path)) return;
+            if (!File.Exists(path))
+            {
+                // 予約が残っているのに結果が無い = 起動役が消されていて、入れ替えが行われなかった。
+                // 古い予約が後から動くと版が戻りかねないので捨てて、やり直してもらう (起動役は作り直してある)
+                if (!File.Exists(Path.Combine(Pending, "plan.txt"))) return;
+                Directory.Delete(Pending, true);
+                Message = "前回の更新は入りませんでした。お手数ですが、もう一度更新してください";
+                Logger.LogWarning("更新の予約が実行されていませんでした (patchers の起動役が無かった可能性)");
+                return;
+            }
             string text = File.ReadAllText(path, Encoding.UTF8);
             File.Delete(path);
             Logger.LogInfo("前回の更新: " + text);
@@ -181,10 +191,11 @@ namespace BakuonModUpdateChecker
             catch (Exception ex) { Logger.LogError("起動の確認に失敗: " + ex); }
         }
 
-        public void Recheck() { if (AnyCheckFailed && !Busy && State != CheckState.Checking) StartCoroutine(Check()); }
+        public void Recheck() { if (!Locked) StartCoroutine(Check(true)); }
 
+        /// <param name="again">利用者が押した再確認。前回の結果を使わずに取り直す</param>
         /// <summary>各 MOD の最新リリースを同時に確認する。1つ失敗しても他の MOD は更新できる。</summary>
-        private IEnumerator Check()
+        private IEnumerator Check(bool again)
         {
             State = CheckState.Checking;
             yield return null; // 他の MOD がすべて読み込まれるのを待つ (この MOD は先に読み込まれることがある)
@@ -193,12 +204,12 @@ namespace BakuonModUpdateChecker
             List<UnityWebRequest> reqs = new List<UnityWebRequest>();
             foreach (ModEntry e in list)
             {
-                // 再確認のときは、確認済みの行 (再起動待ちを含む) をそのまま残す
-                Row old = Rows.Find(r => r.Entry.Guid == e.Guid && !r.CheckFailed);
+                // 再確認のときも、再起動待ちの行はそのまま残す
+                Row old = Rows.Find(r => r.Entry.Guid == e.Guid && r.Staged);
                 Row row = old ?? MakeRow(e);
                 rows.Add(row);
                 UnityWebRequest req = null;
-                if (old == null && row.Installed != null && !ReadCache(row, list))
+                if (old == null && row.Installed != null && (again || !ReadCache(row, list)))
                 {
                     req = UnityWebRequest.Get(_api.Value + "/" + e.Repo + "/releases/latest");
                     req.timeout = 15;
@@ -236,6 +247,7 @@ namespace BakuonModUpdateChecker
                     r.Error = r.Entry.Version + " が出ていますが、リリースに zip が付いていません";
             Rows = rows;
             State = rows.Exists(r => r.Entry.Version != null) ? CheckState.Done : CheckState.Failed;
+            if (again) Message = AnyCheckFailed ? null : UpdateCount > 0 ? "新しい版があります" : "確認しました。新しい版はありません";
             Logger.LogInfo("更新の確認が完了: 更新あり " + UpdateCount + "件");
         }
 
@@ -289,7 +301,7 @@ namespace BakuonModUpdateChecker
 
         private void Begin(List<Row> rows)
         {
-            if (Busy || rows.Count == 0) return;
+            if (Locked || rows.Count == 0) return;
             foreach (Row r in rows)
                 foreach (KeyValuePair<string, Version> need in r.Entry.Needs)
                 {
@@ -376,6 +388,7 @@ namespace BakuonModUpdateChecker
         /// <summary>これまでにダウンロードした分をまとめて予約し直す。</summary>
         private void WritePlan()
         {
+            WriteLoader(); // ゲーム中に消されていても、次の起動で入れ替えられるようにする
             if (Directory.Exists(Pending)) Directory.Delete(Pending, true);
             Directory.CreateDirectory(Pending);
             StringBuilder plan = new StringBuilder("BKUP1\n");
@@ -401,6 +414,7 @@ namespace BakuonModUpdateChecker
             _restarting = true;
             try
             {
+                WriteLoader();
                 ProcessStartInfo psi = new ProcessStartInfo(Paths.ExecutablePath) { WorkingDirectory = Paths.GameRootPath, UseShellExecute = false };
                 string[] args = Environment.GetCommandLineArgs();
                 for (int i = 1; i < args.Length; i++) psi.Arguments += "\"" + args[i] + "\" ";
