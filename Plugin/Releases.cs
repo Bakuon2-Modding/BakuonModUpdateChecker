@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Net;
 using System.Text.RegularExpressions;
+using System.Xml;
 using Mono.Cecil;
 using Newtonsoft.Json.Linq;
 
@@ -88,6 +90,36 @@ namespace BakuonModUpdateChecker
                 }
         }
 
+        /// <summary>
+        /// リリースの Atom フィードの先頭 (最新) を、API の応答と同じ形にする。
+        /// フィードには添付ファイルの一覧が無いので、本文に zip が貼られていなければ「MOD の名前.zip」が添付されているとみなす。
+        /// </summary>
+        public static string FromAtom(ModEntry e, string xml, string web)
+        {
+            XmlDocument doc = new XmlDocument { XmlResolver = null };
+            doc.LoadXml(xml);
+            XmlNamespaceManager ns = new XmlNamespaceManager(doc.NameTable);
+            ns.AddNamespace("a", "http://www.w3.org/2005/Atom");
+            XmlNode entry = doc.SelectSingleNode("/a:feed/a:entry", ns);
+            if (entry == null) throw new IOException("公開されているリリースがありません");
+            string link = entry.SelectSingleNode("a:link/@href", ns).Value;
+            string tag = Uri.UnescapeDataString(link.Substring(link.LastIndexOf('/') + 1));
+
+            XmlNode content = entry.SelectSingleNode("a:content", ns);
+            string body = content == null ? "" : content.InnerText;
+            Match zip = Regex.Match(body, @"https://github\.com/user-attachments/files/\d+/[^""\s<]+\.zip");
+            body = Regex.Replace(body, @"<h\d[^>]*>", "\n## ");
+            body = Regex.Replace(body, @"<li[^>]*>\s*(<p>)?", "\n- ");
+            body = Regex.Replace(body, @"<br[^>]*>|</(p|h\d|li|ul|ol|pre|div)>", "\n");
+            body = WebUtility.HtmlDecode(Regex.Replace(body, "<[^>]+>", ""));
+
+            JArray assets = new JArray();
+            string name = zip.Success ? Path.GetFileName(zip.Value) : e.Name + ".zip";
+            string url = zip.Success ? zip.Value : web + "/" + e.Repo + "/releases/download/" + Uri.EscapeDataString(tag) + "/" + name;
+            assets.Add(new JObject { { "name", name }, { "browser_download_url", url } });
+            return new JObject { { "tag_name", tag }, { "body", body }, { "assets", assets } }.ToString();
+        }
+
         /// <summary>「変更点」の見出しの下 (無ければ最初の見出しまで) を、更新画面に出す文にする。</summary>
         private static void ReadNotes(ModEntry e, string body)
         {
@@ -103,7 +135,7 @@ namespace BakuonModUpdateChecker
                     on = !has || Regex.IsMatch(s, @"^#+\s*変更点");
                     continue;
                 }
-                if (!on || s.Contains("http") || Regex.IsMatch(s, @"前提\s*MOD")) continue;
+                if (!on || s.Contains("http") || s.EndsWith(".zip") || Regex.IsMatch(s, @"前提\s*MOD")) continue;
                 s = Regex.Replace(s, @"^([-*+・]\s*)+", "").Replace("**", "").Replace("`", "").Trim();
                 if (s.Length == 0 || s.TrimStart('v') == e.Version.ToString()) continue;
                 if (e.Notes.Count == 8) { e.Notes.Add("ほか"); break; }

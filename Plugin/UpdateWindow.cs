@@ -119,13 +119,7 @@ namespace BakuonModUpdateChecker
             GUILayout.Space(8);
 
             if (Owner.State == UpdateCheckerPlugin.CheckState.Checking) Text("更新を確認しています...", _label, Dim);
-            else
-            {
-                if (Owner.State == UpdateCheckerPlugin.CheckState.Failed) Text("更新を確認できませんでした。インターネットの接続を確かめてください。", _label, Warn);
-                GUI.enabled = !Owner.Locked;
-                if (GUILayout.Button("もう一度確認する", _button, GUILayout.Width(220), GUILayout.Height(42))) Owner.Recheck();
-                GUI.enabled = true;
-            }
+            else if (Owner.State == UpdateCheckerPlugin.CheckState.Failed) Text("更新を確認できませんでした。インターネットの接続を確かめてから、ゲームを起動し直してください。", _label, Warn);
 
             _scroll = GUILayout.BeginScrollView(_scroll);
             foreach (UpdateCheckerPlugin.Row r in Owner.Rows) DrawRow(r);

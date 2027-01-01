@@ -23,9 +23,10 @@ namespace BakuonModUpdateChecker
     public class UpdateCheckerPlugin : BaseUnityPlugin
     {
         public const string GUID = "com.bakuon.modupdatechecker";
-        public const string VERSION = "1.0.2";
+        public const string VERSION = "1.0.3";
         private const string DefaultApi = "https://api.github.com/repos/Bakuon2-Modding";
-        private const int CacheMinutes = 10; // GitHub の確認はログインなしだと1時間60回までなので、続けて起動したときは前回の結果を使う
+        private const string DefaultWeb = "https://github.com/Bakuon2-Modding";
+        private const int CacheMinutes = 10; // GitHub の確認はログインなしだと回線ごとに1時間60回までなので、続けて起動したときは前回の結果を使う
 
         public enum CheckState { Checking, Done, Failed }
 
@@ -36,7 +37,6 @@ namespace BakuonModUpdateChecker
             public string Rel;        // plugins からの相対パス
             public bool Staged;       // 再起動すれば切り替わる
             public string Error;
-            public bool CheckFailed;
             public Version NewVersion; // ダウンロードした DLL の版
             public string NewHash;
             public bool HasUpdate { get { return Installed != null && !Staged && Entry.Url != null && Entry.Version > Installed; } }
@@ -51,7 +51,7 @@ namespace BakuonModUpdateChecker
         public bool Locked { get { return Busy || State == CheckState.Checking; } } // 確認中・ダウンロード中は操作させない
 
         private ConfigEntry<bool> _enabled;
-        private ConfigEntry<string> _api;
+        private ConfigEntry<string> _api, _web;
         private string _dir;
         private bool _restarting;
         private bool _confirmed;
@@ -65,11 +65,6 @@ namespace BakuonModUpdateChecker
             get { int n = 0; foreach (Row r in Rows) if (r.HasUpdate) n++; return n; }
         }
 
-        public bool AnyCheckFailed
-        {
-            get { foreach (Row r in Rows) if (r.CheckFailed) return true; return false; }
-        }
-
         public bool RestartNeeded
         {
             get { foreach (Row r in Rows) if (r.Staged) return true; return false; }
@@ -80,6 +75,7 @@ namespace BakuonModUpdateChecker
             Rows = new List<Row>();
             _enabled = Config.Bind("Update", "Enabled", true, "false にすると更新の確認をせず、ボタンも出しません");
             _api = Config.Bind("Update", "ApiUrl", DefaultApi, "更新の確認先 (通常は変更しない)");
+            _web = Config.Bind("Update", "WebUrl", DefaultWeb, "確認回数の上限に達したときの確認先 (通常は変更しない)");
             if (!_enabled.Value) return;
             _dir = Path.Combine(Paths.BepInExRootPath, "BakuonModUpdateChecker");
             try
@@ -98,7 +94,7 @@ namespace BakuonModUpdateChecker
             gameObject.AddComponent<UpdateWindow>().Owner = this;
             SceneManager.sceneLoaded += (s, m) => CheckTitle();
             SceneManager.activeSceneChanged += (a, b) => CheckTitle();
-            StartCoroutine(Check(false));
+            StartCoroutine(Check());
         }
 
         /// <summary>
@@ -191,11 +187,8 @@ namespace BakuonModUpdateChecker
             catch (Exception ex) { Logger.LogError("起動の確認に失敗: " + ex); }
         }
 
-        public void Recheck() { if (!Locked) StartCoroutine(Check(true)); }
-
-        /// <param name="again">利用者が押した再確認。前回の結果を使わずに取り直す</param>
         /// <summary>各 MOD の最新リリースを同時に確認する。1つ失敗しても他の MOD は更新できる。</summary>
-        private IEnumerator Check(bool again)
+        private IEnumerator Check()
         {
             State = CheckState.Checking;
             yield return null; // 他の MOD がすべて読み込まれるのを待つ (この MOD は先に読み込まれることがある)
@@ -204,12 +197,10 @@ namespace BakuonModUpdateChecker
             List<UnityWebRequest> reqs = new List<UnityWebRequest>();
             foreach (ModEntry e in list)
             {
-                // 再確認のときも、再起動待ちの行はそのまま残す
-                Row old = Rows.Find(r => r.Entry.Guid == e.Guid && r.Staged);
-                Row row = old ?? MakeRow(e);
+                Row row = MakeRow(e);
                 rows.Add(row);
                 UnityWebRequest req = null;
-                if (old == null && row.Installed != null && (again || !ReadCache(row, list)))
+                if (row.Installed != null && !ReadCache(row, list))
                 {
                     req = UnityWebRequest.Get(_api.Value + "/" + e.Repo + "/releases/latest");
                     req.timeout = 15;
@@ -223,20 +214,29 @@ namespace BakuonModUpdateChecker
                 if (req == null) continue;
                 while (!req.isDone) yield return null;
                 Row row = rows[i];
+                bool viaWeb = req.responseCode == 403 || req.responseCode == 429;
+                if (viaWeb)
+                {
+                    // 確認回数の上限。回数制限の無い配信 (リリースの Atom フィード) から読む
+                    req.Dispose();
+                    req = UnityWebRequest.Get(_web.Value + "/" + row.Entry.Repo + "/releases.atom");
+                    req.timeout = 15;
+                    yield return req.SendWebRequest();
+                }
                 try
                 {
                     if (req.isNetworkError) throw new IOException("インターネットに接続できません");
-                    if (req.responseCode == 403 || req.responseCode == 429) throw new IOException("GitHub の確認回数の上限に達しました。1時間ほどしてから試してください");
+                    if (req.responseCode == 403 || req.responseCode == 429) throw new IOException("GitHub が混み合っています。しばらくしてからゲームを起動し直してください");
                     if (req.responseCode == 404) throw new IOException("公開されているリリースがありません");
                     if (req.isHttpError) throw new IOException(req.error);
                     string json = Encoding.UTF8.GetString(req.downloadHandler.data);
+                    if (viaWeb) json = Releases.FromAtom(row.Entry, json, _web.Value);
                     Releases.Read(row.Entry, json, list);
                     Directory.CreateDirectory(Cache);
                     File.WriteAllText(CacheFile(row.Entry), json, new UTF8Encoding(false));
                 }
                 catch (Exception ex)
                 {
-                    row.CheckFailed = true;
                     row.Error = "確認できませんでした: " + ex.Message;
                     Logger.LogWarning(row.Entry.Name + " を" + row.Error);
                 }
@@ -247,7 +247,6 @@ namespace BakuonModUpdateChecker
                     r.Error = r.Entry.Version + " が出ていますが、リリースに zip が付いていません";
             Rows = rows;
             State = rows.Exists(r => r.Entry.Version != null) ? CheckState.Done : CheckState.Failed;
-            if (again) Message = AnyCheckFailed ? null : UpdateCount > 0 ? "新しい版があります" : "確認しました。新しい版はありません";
             Logger.LogInfo("更新の確認が完了: 更新あり " + UpdateCount + "件");
         }
 
